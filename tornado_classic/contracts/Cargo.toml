@@ -5,14 +5,14 @@ edition = "2021"
 
 [dependencies]
 rs-soroban-ultrahonk = { path = "../.." }
-soroban-sdk = { git = "https://github.com/stellar/rs-soroban-sdk.git", rev = "acffbbd45be6a0a551146eebfc268d6f95078246", default-features = false, features = ["alloc"] }
-soroban-poseidon = "25.0.0-rc.1"
+soroban-sdk = "26.0.0-rc.1"
+soroban-poseidon = { git = "https://github.com/Explore-Beyond-Innovations/rs-soroban-poseidon.git", rev = "9bf9d7e930cb59304d9311f0acbe3d535cae0f70" }
 ultrahonk_soroban_verifier = { path = "../../ultrahonk-soroban-verifier", default-features = false }
 
 [dev-dependencies]
-soroban-sdk = { git = "https://github.com/stellar/rs-soroban-sdk.git", rev = "acffbbd45be6a0a551146eebfc268d6f95078246", features = ["testutils", "alloc"] }
-soroban-env-host = "25.0.0"
+soroban-sdk = { version = "26.0.0-rc.1", features = ["testutils", "alloc"] }
 num-bigint = "0.4"
+soroban-env-host = "26.1.2"
 
 [lib]
 name = "tornado_classic_contracts"
@@ -27,6 +27,3 @@ wasm-cost = ["testutils"]
 name = "populate_publics"
 path = "examples/populate_publics.rs"
 required-features = ["std"]
-
-[patch.crates-io]
-soroban-sdk = { git = "https://github.com/stellar/rs-soroban-sdk.git", rev = "acffbbd45be6a0a551146eebfc268d6f95078246" }

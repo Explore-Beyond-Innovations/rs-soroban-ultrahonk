@@ -47,13 +47,13 @@ echo "$HEALTH_STATUS"
 echo "Preparing source account..."
 stellar keys generate "$SOURCE_ACCOUNT" >/dev/null 2>&1 || true
 FUND_OK=0
-for attempt in $(seq 1 10); do
-  if stellar keys fund "$SOURCE_ACCOUNT" --network "$NETWORK_NAME"; then
+for attempt in $(seq 1 30); do
+  if stellar keys fund "$SOURCE_ACCOUNT" --network "$NETWORK_NAME" 2>/dev/null; then
     FUND_OK=1
     break
   fi
   echo "  friendbot not ready yet (attempt $attempt), waiting..."
-  sleep 5
+  sleep 10
 done
 if [[ "$FUND_OK" -ne 1 ]]; then
   echo "Failed to fund $SOURCE_ACCOUNT" >&2

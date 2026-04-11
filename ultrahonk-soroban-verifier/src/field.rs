@@ -1,8 +1,4 @@
-use ark_bn254::Fr as ArkFr;
-use ark_ff::BigInteger256;
-use ark_ff::{Field, PrimeField, Zero};
-use core::ops::{Add, Mul, Neg, Sub};
-use hex;
+use soroban_sdk::{crypto::bn254::Fr, BytesN, Env, U256};
 
 #[cfg(not(feature = "std"))]
 use alloc::{borrow::ToOwned, string::String};
@@ -20,65 +16,69 @@ fn normalize_hex(s: &str) -> String {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Fr(pub ArkFr);
+/// Construct Fr zero.
+#[inline(always)]
+pub fn fr_zero(env: &Env) -> Fr {
+    U256::from_u32(env, 0).into()
+}
 
-impl Fr {
-    /// Construct from u64.
-    pub fn from_u64(x: u64) -> Self {
-        Fr(ArkFr::from(x))
-    }
+/// Construct Fr one.
+#[inline(always)]
+pub fn fr_one(env: &Env) -> Fr {
+    U256::from_u32(env, 1).into()
+}
 
-    /// Construct from hex string (with or without 0x prefix).
-    /// Normalize to even digits before `hex::decode` so OddLength exception won't occur.
-    pub fn from_str(s: &str) -> Self {
-        let bytes = hex::decode(normalize_hex(s)).expect("hex decode failed");
-        let mut padded = [0u8; 32];
-        let offset = 32 - bytes.len();
-        padded[offset..].copy_from_slice(&bytes);
-        Self::from_bytes(&padded)
+/// Construct Fr from u64.
+#[inline(always)]
+pub fn fr_from_u64(env: &Env, x: u64) -> Fr {
+    let lo = x as u32;
+    let hi = (x >> 32) as u32;
+    if hi == 0 {
+        U256::from_u32(env, lo).into()
+    } else {
+        U256::from_parts(env, 0, 0, 0, x).into()
     }
+}
 
-    /// Construct from a 32-byte big-endian array.
-    pub fn from_bytes(bytes: &[u8; 32]) -> Self {
-        // ark-ff takes LE (little-endian) so BE → LE
-        let mut tmp = *bytes;
-        tmp.reverse();
-        Fr(ArkFr::from_le_bytes_mod_order(&tmp))
-    }
+/// Construct from hex string (with or without 0x prefix).
+pub fn fr_from_str(env: &Env, s: &str) -> Fr {
+    let bytes = hex::decode(normalize_hex(s)).expect("hex decode failed");
+    assert!(bytes.len() <= 32, "hex input exceeds 32 bytes");
+    let mut padded = [0u8; 32];
+    let offset = 32 - bytes.len();
+    padded[offset..].copy_from_slice(&bytes);
+    fr_from_bytes(env, &padded)
+}
 
-    /// Convert to 32-byte big-endian representation.
-    #[inline(always)]
-    pub fn to_bytes(&self) -> [u8; 32] {
-        let bi: BigInteger256 = self.0.into_bigint();
-        let mut out = [0u8; 32];
-        for (i, limb) in bi.0.iter().rev().enumerate() {
-            out[i * 8..(i + 1) * 8].copy_from_slice(&limb.to_be_bytes());
-        }
-        out
-    }
+/// Construct from a 32-byte big-endian array.
+#[inline(always)]
+pub fn fr_from_bytes(env: &Env, bytes: &[u8; 32]) -> Fr {
+    Fr::from_bytes(BytesN::from_array(env, bytes))
+}
 
-    pub fn inverse(&self) -> Option<Self> {
-        self.0.inverse().map(Fr)
-    }
+/// Convert Fr to 32-byte big-endian representation.
+#[inline(always)]
+pub fn fr_to_bytes(fr: &Fr) -> [u8; 32] {
+    fr.to_bytes().to_array()
+}
 
-    pub fn zero() -> Self {
-        Fr(ArkFr::zero())
-    }
+/// Negate an Fr element.
+#[inline(always)]
+pub fn fr_neg(fr: Fr) -> Fr {
+    let env = fr.env().clone();
+    fr_zero(&env) - fr
+}
 
-    pub fn one() -> Self {
-        Fr(ArkFr::ONE)
-    }
+/// Check if Fr is zero.
+#[inline(always)]
+pub fn fr_is_zero(fr: &Fr) -> bool {
+    *fr == fr_zero(fr.env())
+}
 
-    pub fn pow(&self, exp: u128) -> Self {
-        let mut bits = [0u64; 4];
-        bits[0] = exp as u64;
-        Fr(self.0.pow(bits))
-    }
-
-    pub fn is_zero(&self) -> bool {
-        self.0.is_zero()
-    }
+/// Fr exponentiation with u64 exponent (convenience wrapper).
+#[inline(always)]
+pub fn fr_pow(fr: &Fr, exp: u64) -> Fr {
+    fr.pow(exp)
 }
 
 /// Montgomery batch inversion: compute all inverses of `vals[..n]` using a
@@ -94,49 +94,23 @@ pub fn batch_inverse(vals: &[Fr], out: &mut [Fr]) -> Result<(), &'static str> {
     }
 
     // 1) Build prefix products in `out`: out[i] = vals[0] * vals[1] * ... * vals[i]
-    out[0] = vals[0];
+    out[0] = vals[0].clone();
     for i in 1..n {
-        out[i] = out[i - 1] * vals[i];
+        out[i] = out[i - 1].clone() * vals[i].clone();
     }
 
     // 2) Invert the total product
-    let mut inv_acc = out[n - 1]
-        .inverse()
-        .ok_or("batch_inverse: product is zero (at least one input element is zero)")?;
+    let total = out[n - 1].clone();
+    if fr_is_zero(&total) {
+        return Err("batch_inverse: product is zero (at least one input element is zero)");
+    }
+    let mut inv_acc = total.inv();
 
     // 3) Sweep back to recover individual inverses
     for i in (1..n).rev() {
-        out[i] = inv_acc * out[i - 1];
-        inv_acc = inv_acc * vals[i];
+        out[i] = inv_acc.clone() * out[i - 1].clone();
+        inv_acc = inv_acc * vals[i].clone();
     }
     out[0] = inv_acc;
     Ok(())
-}
-
-impl Add for Fr {
-    type Output = Fr;
-    fn add(self, rhs: Fr) -> Fr {
-        Fr(self.0 + rhs.0)
-    }
-}
-
-impl Sub for Fr {
-    type Output = Fr;
-    fn sub(self, rhs: Fr) -> Fr {
-        Fr(self.0 - rhs.0)
-    }
-}
-
-impl Mul for Fr {
-    type Output = Fr;
-    fn mul(self, rhs: Fr) -> Fr {
-        Fr(self.0 * rhs.0)
-    }
-}
-
-impl Neg for Fr {
-    type Output = Fr;
-    fn neg(self) -> Fr {
-        Fr(-self.0)
-    }
 }
