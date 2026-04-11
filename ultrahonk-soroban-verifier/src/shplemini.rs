@@ -36,8 +36,7 @@ pub fn verify_shplemini(
     // fold round denominators
     for j in (1..=log_n).rev() {
         let u = tp.sumcheck_u_challenges[j - 1].clone();
-        to_invert[3 + (log_n - j)] =
-            r_pows[j - 1].clone() * (fr_one(env) - u.clone()) + u;
+        to_invert[3 + (log_n - j)] = r_pows[j - 1].clone() * (fr_one(env) - u.clone()) + u;
     }
 
     // further folding denominators
@@ -163,8 +162,7 @@ pub fn verify_shplemini(
         let r2 = r_pows[j - 1].clone();
         let u = tp.sumcheck_u_challenges[j - 1].clone();
         let num = r2.clone() * cur.clone() * fr_from_u64(env, 2)
-            - proof.gemini_a_evaluations[j - 1].clone()
-                * (r2 * (fr_one(env) - u.clone()) - u);
+            - proof.gemini_a_evaluations[j - 1].clone() * (r2 * (fr_one(env) - u.clone()) - u);
         let den_inv = inverted[3 + (log_n - j)].clone();
         cur = num * den_inv;
         fold_pos[j - 1] = cur.clone();
@@ -182,9 +180,8 @@ pub fn verify_shplemini(
         let sn = v_pow.clone() * tp.shplonk_nu.clone() * neg_inv;
 
         scalars[base + j - 1] = fr_neg(sp.clone() + sn.clone());
-        const_acc = const_acc
-            + proof.gemini_a_evaluations[j].clone() * sn
-            + fold_pos[j].clone() * sp;
+        const_acc =
+            const_acc + proof.gemini_a_evaluations[j].clone() * sn + fold_pos[j].clone() * sp;
 
         v_pow = v_pow * tp.shplonk_nu.clone() * tp.shplonk_nu.clone();
 

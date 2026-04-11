@@ -63,8 +63,7 @@ fn compute_next_target_sum(
     round_univariate: &[Fr],
     round_challenge: &Fr,
 ) -> Result<Fr, &'static str> {
-    let mut denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
-        core::array::from_fn(|_| fr_zero(env));
+    let mut denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] = core::array::from_fn(|_| fr_zero(env));
     let mut b_poly = fr_one(env);
     for i in 0..BATCHED_RELATION_PARTIAL_LENGTH {
         let diff = round_challenge.clone() - fr_from_u64(env, i as u64);
@@ -141,10 +140,15 @@ pub fn verify_sumcheck(
             "grand_relation = 0x{}",
             hex::encode(crate::field::fr_to_bytes(&grand_honk_relation_sum))
         );
-        crate::trace!("target = 0x{}", hex::encode(crate::field::fr_to_bytes(&round_target)));
+        crate::trace!(
+            "target = 0x{}",
+            hex::encode(crate::field::fr_to_bytes(&round_target))
+        );
         crate::trace!(
             "difference = 0x{}",
-            hex::encode(crate::field::fr_to_bytes(&(grand_honk_relation_sum - round_target)))
+            hex::encode(crate::field::fr_to_bytes(
+                &(grand_honk_relation_sum - round_target)
+            ))
         );
         crate::trace!("======================================");
         Err("sumcheck final mismatch")

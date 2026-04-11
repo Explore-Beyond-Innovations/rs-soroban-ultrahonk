@@ -92,12 +92,10 @@ impl UltraHonkVerifier {
         .map_err(VerifyError::InvalidInput)?;
 
         // 5) Sum-check
-        verify_sumcheck(&self.env, &proof, &t, &self.vk)
-            .map_err(VerifyError::SumcheckFailed)?;
+        verify_sumcheck(&self.env, &proof, &t, &self.vk).map_err(VerifyError::SumcheckFailed)?;
 
         // 6) Shplonk
-        verify_shplemini(&self.env, &proof, &self.vk, &t)
-            .map_err(VerifyError::ShplonkFailed)?;
+        verify_shplemini(&self.env, &proof, &self.vk, &t).map_err(VerifyError::ShplonkFailed)?;
 
         Ok(())
     }
@@ -114,10 +112,8 @@ impl UltraHonkVerifier {
         let mut numerator = fr_one(env);
         let mut denominator = fr_one(env);
 
-        let mut numerator_acc =
-            gamma.clone() + beta.clone() * fr_from_u64(env, n + offset);
-        let mut denominator_acc =
-            gamma.clone() - beta.clone() * fr_from_u64(env, offset + 1);
+        let mut numerator_acc = gamma.clone() + beta.clone() * fr_from_u64(env, n + offset);
+        let mut denominator_acc = gamma.clone() - beta.clone() * fr_from_u64(env, offset + 1);
 
         let mut idx = 0u32;
         while idx < public_inputs.len() {

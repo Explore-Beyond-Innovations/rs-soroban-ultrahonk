@@ -20,8 +20,10 @@ fn wire(vals: &[Fr], w: Wire) -> Fr {
 /// Accumulate the two arithmetic subrelations (indices 0 and 1).
 fn accumulate_arithmetic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
     // Precomputed NEG_HALF = (p - 1)/2 in BN254 scalar field.
-    let neg_half =
-        fr_from_str(env, "0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000");
+    let neg_half = fr_from_str(
+        env,
+        "0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000",
+    );
     let one = fr_one(env);
 
     // Relation 0
@@ -65,8 +67,7 @@ fn accumulate_permutation_relation(
     domain_sep: &Fr,
 ) {
     let grand_product_numerator = {
-        let mut num =
-            wire(p, Wire::Wl) + wire(p, Wire::Id1) * rp.beta.clone() + rp.gamma.clone();
+        let mut num = wire(p, Wire::Wl) + wire(p, Wire::Id1) * rp.beta.clone() + rp.gamma.clone();
         num = num
             * (wire(p, Wire::Wr) + wire(p, Wire::Id2) * rp.beta.clone() + rp.gamma.clone())
             * (wire(p, Wire::Wo) + wire(p, Wire::Id3) * rp.beta.clone() + rp.gamma.clone())
@@ -96,8 +97,7 @@ fn accumulate_permutation_relation(
 
     // Contribution 3
     {
-        evals[3] =
-            wire(p, Wire::LagrangeLast) * wire(p, Wire::ZPermShift) * domain_sep.clone();
+        evals[3] = wire(p, Wire::LagrangeLast) * wire(p, Wire::ZPermShift) * domain_sep.clone();
     }
 }
 
@@ -192,8 +192,7 @@ fn accumulate_elliptic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_se
 
     let x_double_id = {
         let x_pow_4 = (y1_sq.clone() + b_neg) * x1.clone();
-        let y1_sqr_mul_4 =
-            y1_sq.clone() + y1_sq.clone() + y1_sq.clone() + y1_sq.clone();
+        let y1_sqr_mul_4 = y1_sq.clone() + y1_sq.clone() + y1_sq.clone() + y1_sq.clone();
         let x_pow_4_mul_9 = x_pow_4 * fr_from_u64(env, 9);
         (x3.clone() + x1.clone() + x1.clone()) * y1_sqr_mul_4 - x_pow_4_mul_9
     };
@@ -219,8 +218,7 @@ fn accumulate_auxillary_relation(
     evals: &mut [Fr],
     domain_sep: &Fr,
 ) {
-    let limb_size =
-        fr_from_str(env, "0x100000000000000000");
+    let limb_size = fr_from_str(env, "0x100000000000000000");
     let sublimb_shift = fr_from_u64(env, 1 << 14);
     let one = fr_one(env);
 
@@ -230,13 +228,11 @@ fn accumulate_auxillary_relation(
     let mut non_native_field_gate_2 = wire(p, Wire::Wl) * wire(p, Wire::W4)
         + wire(p, Wire::Wr) * wire(p, Wire::Wo)
         - wire(p, Wire::WoShift);
-    non_native_field_gate_2 = non_native_field_gate_2 * limb_size.clone()
-        - wire(p, Wire::W4Shift)
+    non_native_field_gate_2 = non_native_field_gate_2 * limb_size.clone() - wire(p, Wire::W4Shift)
         + limb_subproduct.clone();
     non_native_field_gate_2 = non_native_field_gate_2 * wire(p, Wire::Q4);
 
-    limb_subproduct =
-        limb_subproduct * limb_size + wire(p, Wire::WlShift) * wire(p, Wire::WrShift);
+    limb_subproduct = limb_subproduct * limb_size + wire(p, Wire::WlShift) * wire(p, Wire::WrShift);
 
     let non_native_field_gate_1 =
         (limb_subproduct.clone() - (wire(p, Wire::Wo) + wire(p, Wire::W4))) * wire(p, Wire::Qo);
@@ -369,10 +365,22 @@ fn accumulate_poseidon_external_relation(p: &[Fr], evals: &mut [Fr], domain_sep:
 /// Accumulate Poseidon internal subrelations (indices 22..25).
 fn accumulate_poseidon_internal_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
     let diag = [
-        fr_from_str(env, "0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7"),
-        fr_from_str(env, "0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b"),
-        fr_from_str(env, "0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15"),
-        fr_from_str(env, "0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b"),
+        fr_from_str(
+            env,
+            "0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7",
+        ),
+        fr_from_str(
+            env,
+            "0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b",
+        ),
+        fr_from_str(
+            env,
+            "0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15",
+        ),
+        fr_from_str(
+            env,
+            "0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b",
+        ),
     ];
 
     let u1_int = fr_pow(&(wire(p, Wire::Wl) + wire(p, Wire::Ql)), 5);
@@ -410,10 +418,14 @@ pub fn accumulate_relation_evaluations(
     alphas: &[Fr],
     pow_partial_eval: Fr,
 ) -> Fr {
-    let mut evaluations: [Fr; NUMBER_OF_SUBRELATIONS] =
-        core::array::from_fn(|_| fr_zero(env));
+    let mut evaluations: [Fr; NUMBER_OF_SUBRELATIONS] = core::array::from_fn(|_| fr_zero(env));
 
-    accumulate_arithmetic_relation(env, purported_evaluations, &mut evaluations, &pow_partial_eval);
+    accumulate_arithmetic_relation(
+        env,
+        purported_evaluations,
+        &mut evaluations,
+        &pow_partial_eval,
+    );
     accumulate_permutation_relation(
         purported_evaluations,
         rp,
@@ -426,8 +438,18 @@ pub fn accumulate_relation_evaluations(
         &mut evaluations,
         &pow_partial_eval,
     );
-    accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations, &pow_partial_eval);
-    accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, &pow_partial_eval);
+    accumulate_delta_range_relation(
+        env,
+        purported_evaluations,
+        &mut evaluations,
+        &pow_partial_eval,
+    );
+    accumulate_elliptic_relation(
+        env,
+        purported_evaluations,
+        &mut evaluations,
+        &pow_partial_eval,
+    );
     accumulate_auxillary_relation(
         env,
         purported_evaluations,

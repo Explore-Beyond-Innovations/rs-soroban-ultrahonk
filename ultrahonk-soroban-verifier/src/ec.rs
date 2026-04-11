@@ -62,7 +62,10 @@ pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affi
     }
 
     if points.is_empty() {
-        return Ok(Bn254G1Affine::from_array(env, &G1Point::infinity().to_bytes()));
+        return Ok(Bn254G1Affine::from_array(
+            env,
+            &G1Point::infinity().to_bytes(),
+        ));
     }
 
     Ok(env.crypto().bn254().g1_msm(points, filtered_scalars))

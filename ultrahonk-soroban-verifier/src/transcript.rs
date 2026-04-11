@@ -27,7 +27,10 @@ fn split_challenge(challenge: &Fr) -> (Fr, Fr) {
     low_bytes[16..].copy_from_slice(&challenge_bytes[16..]);
     let mut high_bytes = [0u8; 32];
     high_bytes[16..].copy_from_slice(&challenge_bytes[..16]);
-    (fr_from_bytes(env, &low_bytes), fr_from_bytes(env, &high_bytes))
+    (
+        fr_from_bytes(env, &low_bytes),
+        fr_from_bytes(env, &high_bytes),
+    )
 }
 
 #[inline(always)]
@@ -248,8 +251,7 @@ pub fn generate_transcript(
     );
 
     // 2) alphas
-    let (alphas, previous_challenge) =
-        generate_alpha_challenges(env, &previous_challenge, proof);
+    let (alphas, previous_challenge) = generate_alpha_challenges(env, &previous_challenge, proof);
 
     // 3) gate challenges
     let (gate_chals, previous_challenge) = generate_gate_challenges(env, &previous_challenge);
