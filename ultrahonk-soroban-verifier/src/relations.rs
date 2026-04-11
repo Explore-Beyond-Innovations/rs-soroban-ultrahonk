@@ -3,9 +3,53 @@
 //! lookup, range, elliptic, auxiliary, Poseidon external/internal) into a single
 //! scalar which is then batched with the alpha challenges.
 
-use crate::field::{fr_from_str, fr_from_u64, fr_neg, fr_one, fr_pow, fr_zero};
+use crate::field::{fr_from_bytes, fr_from_u64, fr_neg, fr_one, fr_pow, fr_zero};
 use crate::types::{RelationParameters, Wire, NUMBER_OF_SUBRELATIONS};
 use soroban_sdk::{crypto::bn254::Fr, Env};
+
+/// NEG_HALF = (p - 1) / 2 in BN254 scalar field.
+/// 0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000
+const NEG_HALF_BYTES: [u8; 32] = [
+    0x18, 0x32, 0x27, 0x39, 0x70, 0x98, 0xd0, 0x14, 0xdc, 0x28, 0x22, 0xdb, 0x40, 0xc0, 0xac, 0x2e,
+    0x94, 0x19, 0xf4, 0x24, 0x3c, 0xdc, 0xb8, 0x48, 0xa1, 0xf0, 0xfa, 0xc9, 0xf8, 0x00, 0x00, 0x00,
+];
+
+/// LIMB_SIZE = 2^68 for auxiliary non-native field gate.
+/// 0x100000000000000000
+const LIMB_SIZE_BYTES: [u8; 32] = [
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
+/// Poseidon2 internal matrix diagonal constants.
+/// [
+/// "0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7",
+/// "0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b",
+/// "0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15",
+/// "0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b",
+/// ]
+const POSEIDON_DIAG_BYTES: [[u8; 32]; 4] = [
+    [
+        0x10, 0xdc, 0x6e, 0x9c, 0x00, 0x6e, 0xa3, 0x8b, 0x04, 0xb1, 0xe0, 0x3b, 0x4b, 0xd9, 0x49,
+        0x0c, 0x0d, 0x03, 0xf9, 0x89, 0x29, 0xca, 0x1d, 0x7f, 0xb5, 0x68, 0x21, 0xfd, 0x19, 0xd3,
+        0xb6, 0xe7,
+    ],
+    [
+        0x0c, 0x28, 0x14, 0x5b, 0x6a, 0x44, 0xdf, 0x3e, 0x01, 0x49, 0xb3, 0xd0, 0xa3, 0x0b, 0x3b,
+        0xb5, 0x99, 0xdf, 0x97, 0x56, 0xd4, 0xdd, 0x9b, 0x84, 0xa8, 0x6b, 0x38, 0xcf, 0xb4, 0x5a,
+        0x74, 0x0b,
+    ],
+    [
+        0x00, 0x54, 0x4b, 0x83, 0x38, 0x79, 0x15, 0x18, 0xb2, 0xc7, 0x64, 0x5a, 0x50, 0x39, 0x27,
+        0x98, 0xb2, 0x1f, 0x75, 0xbb, 0x60, 0xe3, 0x59, 0x61, 0x70, 0x06, 0x7d, 0x00, 0x14, 0x1c,
+        0xac, 0x15,
+    ],
+    [
+        0x22, 0x2c, 0x01, 0x17, 0x57, 0x18, 0x38, 0x6f, 0x2e, 0x2e, 0x82, 0xeb, 0x12, 0x27, 0x89,
+        0xe3, 0x52, 0xe1, 0x05, 0xa3, 0xb8, 0xfa, 0x85, 0x26, 0x13, 0xbc, 0x53, 0x44, 0x33, 0xee,
+        0x42, 0x8b,
+    ],
+];
 
 #[cfg(feature = "std")]
 macro_rules! println {
@@ -19,11 +63,7 @@ fn wire(vals: &[Fr], w: Wire) -> Fr {
 
 /// Accumulate the two arithmetic subrelations (indices 0 and 1).
 fn accumulate_arithmetic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
-    // Precomputed NEG_HALF = (p - 1)/2 in BN254 scalar field.
-    let neg_half = fr_from_str(
-        env,
-        "0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000",
-    );
+    let neg_half = fr_from_bytes(env, &NEG_HALF_BYTES);
     let one = fr_one(env);
 
     // Relation 0
@@ -218,7 +258,7 @@ fn accumulate_auxillary_relation(
     evals: &mut [Fr],
     domain_sep: &Fr,
 ) {
-    let limb_size = fr_from_str(env, "0x100000000000000000");
+    let limb_size = fr_from_bytes(env, &LIMB_SIZE_BYTES);
     let sublimb_shift = fr_from_u64(env, 1 << 14);
     let one = fr_one(env);
 
@@ -365,22 +405,10 @@ fn accumulate_poseidon_external_relation(p: &[Fr], evals: &mut [Fr], domain_sep:
 /// Accumulate Poseidon internal subrelations (indices 22..25).
 fn accumulate_poseidon_internal_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
     let diag = [
-        fr_from_str(
-            env,
-            "0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7",
-        ),
-        fr_from_str(
-            env,
-            "0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b",
-        ),
-        fr_from_str(
-            env,
-            "0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15",
-        ),
-        fr_from_str(
-            env,
-            "0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b",
-        ),
+        fr_from_bytes(env, &POSEIDON_DIAG_BYTES[0]),
+        fr_from_bytes(env, &POSEIDON_DIAG_BYTES[1]),
+        fr_from_bytes(env, &POSEIDON_DIAG_BYTES[2]),
+        fr_from_bytes(env, &POSEIDON_DIAG_BYTES[3]),
     ];
 
     let u1_int = fr_pow(&(wire(p, Wire::Wl) + wire(p, Wire::Ql)), 5);

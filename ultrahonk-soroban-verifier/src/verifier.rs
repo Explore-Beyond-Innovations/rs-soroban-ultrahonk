@@ -1,7 +1,7 @@
 //! UltraHonk verifier
 
 use crate::{
-    field::{fr_from_bytes, fr_from_u64, fr_one},
+    field::{fr_from_bytes, fr_from_u64, fr_is_zero, fr_one},
     shplemini::verify_shplemini,
     sumcheck::verify_sumcheck,
     transcript::generate_transcript,
@@ -49,7 +49,7 @@ impl UltraHonkVerifier {
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
         // 1) parse proof
-        let proof = load_proof(&self.env, proof_bytes);
+        let proof = load_proof(&self.env, proof_bytes).map_err(VerifyError::InvalidInput)?;
 
         // 2) sanity on public inputs (length and VK metadata if present)
         if public_inputs_bytes.len() % 32 != 0 {
@@ -131,6 +131,9 @@ impl UltraHonkVerifier {
             denominator = denominator * (denominator_acc.clone() + public_input.clone());
             numerator_acc = numerator_acc + beta.clone();
             denominator_acc = denominator_acc - beta.clone();
+        }
+        if fr_is_zero(&denominator) {
+            return Err("InvalidInput");
         }
         let denominator_inv = denominator.inv();
         Ok(numerator * denominator_inv)

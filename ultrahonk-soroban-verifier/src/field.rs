@@ -43,6 +43,7 @@ pub fn fr_from_u64(env: &Env, x: u64) -> Fr {
 /// Construct from hex string (with or without 0x prefix).
 pub fn fr_from_str(env: &Env, s: &str) -> Fr {
     let bytes = hex::decode(normalize_hex(s)).expect("hex decode failed");
+    assert!(bytes.len() <= 32, "hex input exceeds 32 bytes");
     let mut padded = [0u8; 32];
     let offset = 32 - bytes.len();
     padded[offset..].copy_from_slice(&bytes);

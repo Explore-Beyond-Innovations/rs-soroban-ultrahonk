@@ -36,8 +36,10 @@ fn combine_limbs(lo: &[u8; 32], hi: &[u8; 32]) -> [u8; 32] {
 ///
 /// Note (bb v0.87.0): G1 coordinates are encoded as two limbs per coordinate
 /// using the (lo136, hi<=118) split and stored in the order (x_lo, x_hi, y_lo, y_hi).
-pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Proof {
-    assert_eq!(proof_bytes.len() as usize, PROOF_BYTES, "proof bytes len");
+pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Result<Proof, &'static str> {
+    if proof_bytes.len() as usize != PROOF_BYTES {
+        return Err("invalid proof length");
+    }
     let mut boundary = 0u32;
 
     fn bytes_to_g1_proof_point(bytes: &Bytes, cur: &mut u32) -> G1Point {
@@ -97,7 +99,7 @@ pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Proof {
     let shplonk_q = bytes_to_g1_proof_point(proof_bytes, &mut boundary);
     let kzg_quotient = bytes_to_g1_proof_point(proof_bytes, &mut boundary);
 
-    Proof {
+    Ok(Proof {
         pairing_point_object,
         w1,
         w2,
@@ -113,7 +115,7 @@ pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Proof {
         gemini_a_evaluations,
         shplonk_q,
         kzg_quotient,
-    }
+    })
 }
 
 /// Load a VerificationKey.
