@@ -1,9 +1,10 @@
 //! Sum-check verifier
 use crate::{
-    field::{batch_inverse, Fr},
+    field::{batch_inverse, fr_from_bytes, fr_from_u64, fr_one, fr_zero},
     relations::accumulate_relation_evaluations,
     types::{Transcript, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH},
 };
+use soroban_sdk::{crypto::bn254::Fr, Env};
 
 const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
     [
@@ -50,38 +51,35 @@ const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
 
 /// Check if the sum of two univariates equals the target value
 #[inline(always)]
-fn check_sum(round_univariate: &[Fr], round_target: Fr) -> bool {
-    let total_sum = round_univariate[0] + round_univariate[1];
-    total_sum == round_target
+fn check_sum(round_univariate: &[Fr], round_target: &Fr) -> bool {
+    let total_sum = round_univariate[0].clone() + round_univariate[1].clone();
+    total_sum == *round_target
 }
 
 /// Calculate next target value for the sum-check using batch inversion.
-/// Instead of 8 individual inversions per round, uses Montgomery's trick
-/// to compute all 8 with a single inversion + 21 multiplications.
 #[inline(always)]
 fn compute_next_target_sum(
+    env: &Env,
     round_univariate: &[Fr],
-    round_challenge: Fr,
+    round_challenge: &Fr,
 ) -> Result<Fr, &'static str> {
-    // B(χ) = ∏ (χ - i) for i in 0..8
-    // Also collect denominators for batch inversion
-    let mut denoms = [Fr::zero(); BATCHED_RELATION_PARTIAL_LENGTH];
-    let mut b_poly = Fr::one();
+    let mut denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
+        core::array::from_fn(|_| fr_zero(env));
+    let mut b_poly = fr_one(env);
     for i in 0..BATCHED_RELATION_PARTIAL_LENGTH {
-        let diff = round_challenge - Fr::from_u64(i as u64);
-        b_poly = b_poly * diff;
-        denoms[i] = Fr::from_bytes(&BARY_BYTES[i]) * diff;
+        let diff = round_challenge.clone() - fr_from_u64(env, i as u64);
+        b_poly = b_poly * diff.clone();
+        denoms[i] = fr_from_bytes(env, &BARY_BYTES[i]) * diff;
     }
 
-    // Batch invert all 8 denominators with a single Fr::inverse()
-    let mut inv_denoms = [Fr::zero(); BATCHED_RELATION_PARTIAL_LENGTH];
+    let mut inv_denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
+        core::array::from_fn(|_| fr_zero(env));
     batch_inverse(&denoms, &mut inv_denoms)
         .map_err(|_| "sumcheck: barycentric denominator is zero")?;
 
-    // Σ u_i * inv_denom_i
-    let mut acc = Fr::zero();
+    let mut acc = fr_zero(env);
     for i in 0..BATCHED_RELATION_PARTIAL_LENGTH {
-        acc = acc + (round_univariate[i] * inv_denoms[i]);
+        acc = acc + (round_univariate[i].clone() * inv_denoms[i].clone());
     }
 
     Ok(b_poly * acc)
@@ -89,34 +87,38 @@ fn compute_next_target_sum(
 
 #[inline(always)]
 fn partially_evaluate_pow(
-    gate_challenge: Fr,
+    env: &Env,
+    gate_challenge: &Fr,
     pow_partial_evaluation: Fr,
-    round_challenge: Fr,
+    round_challenge: &Fr,
 ) -> Fr {
-    pow_partial_evaluation * (Fr::one() + round_challenge * (gate_challenge - Fr::one()))
+    pow_partial_evaluation
+        * (fr_one(env) + round_challenge.clone() * (gate_challenge.clone() - fr_one(env)))
 }
 
 pub fn verify_sumcheck(
+    env: &Env,
     proof: &crate::types::Proof,
     tp: &Transcript,
     vk: &VerificationKey,
 ) -> Result<(), &'static str> {
     let log_n = vk.log_circuit_size as usize;
-    let mut round_target = Fr::zero();
-    let mut pow_partial_evaluation = Fr::one();
+    let mut round_target = fr_zero(env);
+    let mut pow_partial_evaluation = fr_one(env);
 
     // 1) Each round sum check and next target/pow calculation
     for round in 0..log_n {
         let round_univariate = &proof.sumcheck_univariates[round];
 
-        if !check_sum(round_univariate, round_target) {
+        if !check_sum(round_univariate, &round_target) {
             return Err("round failed");
         }
 
-        let round_challenge = tp.sumcheck_u_challenges[round];
-        round_target = compute_next_target_sum(round_univariate, round_challenge)?;
+        let round_challenge = &tp.sumcheck_u_challenges[round];
+        round_target = compute_next_target_sum(env, round_univariate, round_challenge)?;
         pow_partial_evaluation = partially_evaluate_pow(
-            tp.gate_challenges[round],
+            env,
+            &tp.gate_challenges[round],
             pow_partial_evaluation,
             round_challenge,
         );
@@ -124,6 +126,7 @@ pub fn verify_sumcheck(
 
     // 2) Final relation summation
     let grand_honk_relation_sum = accumulate_relation_evaluations(
+        env,
         &proof.sumcheck_evaluations,
         &tp.rel_params,
         &tp.alphas,
@@ -136,12 +139,12 @@ pub fn verify_sumcheck(
         crate::trace!("===== SUMCHECK FINAL CHECK FAILED =====");
         crate::trace!(
             "grand_relation = 0x{}",
-            hex::encode(grand_honk_relation_sum.to_bytes())
+            hex::encode(crate::field::fr_to_bytes(&grand_honk_relation_sum))
         );
-        crate::trace!("target = 0x{}", hex::encode(round_target.to_bytes()));
+        crate::trace!("target = 0x{}", hex::encode(crate::field::fr_to_bytes(&round_target)));
         crate::trace!(
             "difference = 0x{}",
-            hex::encode((grand_honk_relation_sum - round_target).to_bytes())
+            hex::encode(crate::field::fr_to_bytes(&(grand_honk_relation_sum - round_target)))
         );
         crate::trace!("======================================");
         Err("sumcheck final mismatch")

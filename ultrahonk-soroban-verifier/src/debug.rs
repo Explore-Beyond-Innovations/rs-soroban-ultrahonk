@@ -1,5 +1,6 @@
-use crate::field::Fr;
+use crate::field::fr_to_bytes;
 use crate::types::G1Point;
+use soroban_sdk::crypto::bn254::Fr;
 
 #[cfg(not(feature = "std"))]
 use alloc::string::String;
@@ -16,11 +17,11 @@ macro_rules! trace {
     };
 }
 
-/// ark_bn254::Fr → BE fixed-width hex (0x + 64 nibbles)
+/// Fr → BE fixed-width hex (0x + 64 nibbles)
 #[inline(always)]
 pub fn fr_to_hex(fr: &Fr) -> String {
     let mut s = String::from("0x");
-    s.push_str(&hex::encode(fr.to_bytes()));
+    s.push_str(&hex::encode(fr_to_bytes(fr)));
     s
 }
 
@@ -71,8 +72,7 @@ pub fn dump_pairs(coms: &[G1Point], scalars: &[Fr], head_tail: usize) {
     }
 }
 
-/// Outputs a specific slice of commitment/scalar pairs, useful for
-/// cross-checking against Solidity's first 40 entities (1..=40).
+/// Outputs a specific slice of commitment/scalar pairs
 #[allow(dead_code)]
 pub fn dump_pairs_range(coms: &[G1Point], scalars: &[Fr], start: usize, end_inclusive: usize) {
     #[cfg(feature = "trace")]
@@ -112,7 +112,7 @@ pub fn dbg_vec(tag: &str, xs: &[Fr]) {
         for (i, v) in xs.iter().enumerate() {
             trace!(
                 "{tag}[{i:02}] = 0x{}",
-                hex::encode(v.to_bytes()),
+                hex::encode(fr_to_bytes(v)),
                 tag = tag,
                 i = i
             );
@@ -129,7 +129,7 @@ pub fn dbg_vec(tag: &str, xs: &[Fr]) {
 pub fn dbg_fr(tag: &str, x: &Fr) {
     #[cfg(feature = "trace")]
     {
-        trace!("{:<18}: 0x{}", tag, hex::encode(x.to_bytes()));
+        trace!("{:<18}: 0x{}", tag, hex::encode(fr_to_bytes(x)));
     }
     #[cfg(not(feature = "trace"))]
     {

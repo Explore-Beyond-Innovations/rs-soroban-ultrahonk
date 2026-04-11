@@ -1,14 +1,14 @@
 //! UltraHonk verifier
 
 use crate::{
-    field::Fr,
+    field::{fr_from_bytes, fr_from_u64, fr_one},
     shplemini::verify_shplemini,
     sumcheck::verify_sumcheck,
     transcript::generate_transcript,
     types::PAIRING_POINTS_SIZE,
     utils::{load_proof, load_vk_from_bytes},
 };
-use soroban_sdk::{Bytes, Env};
+use soroban_sdk::{crypto::bn254::Fr, Bytes, Env};
 
 /// Error type describing the specific reason verification failed.
 #[derive(Debug)]
@@ -49,7 +49,7 @@ impl UltraHonkVerifier {
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
         // 1) parse proof
-        let proof = load_proof(proof_bytes);
+        let proof = load_proof(&self.env, proof_bytes);
 
         // 2) sanity on public inputs (length and VK metadata if present)
         if public_inputs_bytes.len() % 32 != 0 {
@@ -81,58 +81,62 @@ impl UltraHonkVerifier {
 
         // 4) Public delta
         t.rel_params.public_inputs_delta = Self::compute_public_input_delta(
+            &self.env,
             public_inputs_bytes,
             &proof.pairing_point_object,
-            t.rel_params.beta,
-            t.rel_params.gamma,
+            &t.rel_params.beta,
+            &t.rel_params.gamma,
             pub_inputs_offset,
             self.vk.circuit_size,
         )
         .map_err(VerifyError::InvalidInput)?;
 
         // 5) Sum-check
-        verify_sumcheck(&proof, &t, &self.vk).map_err(VerifyError::SumcheckFailed)?;
+        verify_sumcheck(&self.env, &proof, &t, &self.vk)
+            .map_err(VerifyError::SumcheckFailed)?;
 
         // 6) Shplonk
-        verify_shplemini(&self.env, &proof, &self.vk, &t).map_err(VerifyError::ShplonkFailed)?;
+        verify_shplemini(&self.env, &proof, &self.vk, &t)
+            .map_err(VerifyError::ShplonkFailed)?;
 
         Ok(())
     }
 
     fn compute_public_input_delta(
+        env: &Env,
         public_inputs: &Bytes,
         pairing_point_object: &[Fr],
-        beta: Fr,
-        gamma: Fr,
+        beta: &Fr,
+        gamma: &Fr,
         offset: u64,
         n: u64,
     ) -> Result<Fr, &'static str> {
-        let mut numerator = Fr::one();
-        let mut denominator = Fr::one();
+        let mut numerator = fr_one(env);
+        let mut denominator = fr_one(env);
 
-        let mut numerator_acc = gamma + beta * Fr::from_u64(n + offset);
-        let mut denominator_acc = gamma - beta * Fr::from_u64(offset + 1);
+        let mut numerator_acc =
+            gamma.clone() + beta.clone() * fr_from_u64(env, n + offset);
+        let mut denominator_acc =
+            gamma.clone() - beta.clone() * fr_from_u64(env, offset + 1);
 
         let mut idx = 0u32;
         while idx < public_inputs.len() {
             let mut arr = [0u8; 32];
             public_inputs.slice(idx..idx + 32).copy_into_slice(&mut arr);
-            let public_input = Fr::from_bytes(&arr);
-            numerator = numerator * (numerator_acc + public_input);
-            denominator = denominator * (denominator_acc + public_input);
-            numerator_acc = numerator_acc + beta;
-            denominator_acc = denominator_acc - beta;
+            let public_input = fr_from_bytes(env, &arr);
+            numerator = numerator * (numerator_acc.clone() + public_input.clone());
+            denominator = denominator * (denominator_acc.clone() + public_input);
+            numerator_acc = numerator_acc + beta.clone();
+            denominator_acc = denominator_acc - beta.clone();
             idx += 32;
         }
         for public_input in pairing_point_object {
-            numerator = numerator * (numerator_acc + *public_input);
-            denominator = denominator * (denominator_acc + *public_input);
-            numerator_acc = numerator_acc + beta;
-            denominator_acc = denominator_acc - beta;
+            numerator = numerator * (numerator_acc.clone() + public_input.clone());
+            denominator = denominator * (denominator_acc.clone() + public_input.clone());
+            numerator_acc = numerator_acc + beta.clone();
+            denominator_acc = denominator_acc - beta.clone();
         }
-        let denominator_inv = denominator
-            .inverse()
-            .ok_or("public input delta denom is zero")?;
+        let denominator_inv = denominator.inv();
         Ok(numerator * denominator_inv)
     }
 }

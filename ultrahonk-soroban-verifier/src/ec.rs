@@ -1,7 +1,8 @@
-use crate::{field::Fr, types::G1Point};
+use crate::field::fr_is_zero;
+use crate::types::G1Point;
 use soroban_sdk::{
-    crypto::bn254::{Bn254G1Affine, Bn254G2Affine, Fr as Bn254Fr},
-    BytesN, Env, Vec,
+    crypto::bn254::{Bn254G1Affine, Bn254G2Affine, Fr},
+    Env, Vec,
 };
 
 const RHS_G2_BYTES: [u8; 128] = [
@@ -27,11 +28,6 @@ const LHS_G2_BYTES: [u8; 128] = [
 ];
 
 #[inline(always)]
-fn fr_to_bn254(env: &Env, fr: &Fr) -> Bn254Fr {
-    Bn254Fr::from_bytes(BytesN::from_array(env, &fr.to_bytes()))
-}
-
-#[inline(always)]
 fn g1_from_point(env: &Env, pt: &G1Point) -> Bn254G1Affine {
     Bn254G1Affine::from_array(env, &pt.to_bytes())
 }
@@ -46,24 +42,30 @@ pub fn lhs_g2_affine(env: &Env) -> Bn254G2Affine {
     Bn254G2Affine::from_array(env, &LHS_G2_BYTES)
 }
 
-/// Multi-scalar multiplication on G1: ∑ sᵢ·Cᵢ
+/// Multi-scalar multiplication on G1 using native host MSM.
+/// Filters out zero scalars before calling the host function.
 #[inline(always)]
 pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affine, &'static str> {
     if coms.len() != scalars.len() {
         return Err("msm len mismatch");
     }
-    let bn = env.crypto().bn254();
-    let mut acc = Bn254G1Affine::from_array(env, &G1Point::infinity().to_bytes());
+
+    let mut points: Vec<Bn254G1Affine> = Vec::new(env);
+    let mut filtered_scalars: Vec<Fr> = Vec::new(env);
+
     for (c, s) in coms.iter().zip(scalars.iter()) {
-        if s.is_zero() {
+        if fr_is_zero(s) {
             continue;
         }
-        let p = g1_from_point(env, c);
-        let scalar = fr_to_bn254(env, s);
-        let term = bn.g1_mul(&p, &scalar);
-        acc = bn.g1_add(&acc, &term);
+        points.push_back(g1_from_point(env, c));
+        filtered_scalars.push_back(s.clone());
     }
-    Ok(acc)
+
+    if points.is_empty() {
+        return Ok(Bn254G1Affine::from_array(env, &G1Point::infinity().to_bytes()));
+    }
+
+    Ok(env.crypto().bn254().g1_msm(points, filtered_scalars))
 }
 
 /// Pairing product check e(P0, rhs_g2) * e(P1, lhs_g2) == 1
