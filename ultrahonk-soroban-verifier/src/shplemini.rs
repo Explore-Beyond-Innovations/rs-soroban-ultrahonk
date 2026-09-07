@@ -7,7 +7,7 @@ use crate::types::{
     G1Point, Proof, Transcript, VerificationKey, CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ENTITIES,
     NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED,
 };
-use soroban_sdk::{crypto::bn254::Fr, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Env};
 
 /// Shplemini verification
 pub fn verify_shplemini(

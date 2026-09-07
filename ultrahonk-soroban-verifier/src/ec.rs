@@ -1,7 +1,7 @@
 use crate::field::fr_is_zero;
 use crate::types::G1Point;
 use soroban_sdk::{
-    crypto::bn254::{Bn254G1Affine, Bn254G2Affine, Fr},
+    crypto::bn254::{Bn254Fr as Fr, Bn254G1Affine, Bn254G2Affine},
     Env, Vec,
 };
 

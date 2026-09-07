@@ -9,7 +9,7 @@ use crate::{
     },
     utils::coord_to_halves_be,
 };
-use soroban_sdk::{crypto::bn254::Fr, Bytes, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Bytes, Env};
 
 fn push_point(buf: &mut Bytes, pt: &G1Point) {
     let (x_lo, x_hi) = coord_to_halves_be(&pt.x);

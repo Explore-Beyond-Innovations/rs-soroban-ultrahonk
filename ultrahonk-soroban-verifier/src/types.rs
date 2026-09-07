@@ -1,4 +1,4 @@
-use soroban_sdk::crypto::bn254::Fr;
+use soroban_sdk::crypto::bn254::Bn254Fr as Fr;
 
 pub const CONST_PROOF_SIZE_LOG_N: usize = 28;
 pub const NUMBER_OF_SUBRELATIONS: usize = 26;

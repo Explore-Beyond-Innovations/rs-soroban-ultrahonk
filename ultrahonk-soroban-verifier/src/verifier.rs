@@ -8,7 +8,7 @@ use crate::{
     types::PAIRING_POINTS_SIZE,
     utils::{load_proof, load_vk_from_bytes},
 };
-use soroban_sdk::{crypto::bn254::Fr, Bytes, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Bytes, Env};
 
 /// Error type describing the specific reason verification failed.
 #[derive(Debug)]

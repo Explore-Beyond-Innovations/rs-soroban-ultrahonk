@@ -1,6 +1,6 @@
 use crate::field::fr_to_bytes;
 use crate::types::G1Point;
-use soroban_sdk::crypto::bn254::Fr;
+use soroban_sdk::crypto::bn254::Bn254Fr as Fr;
 
 #[cfg(not(feature = "std"))]
 use alloc::string::String;

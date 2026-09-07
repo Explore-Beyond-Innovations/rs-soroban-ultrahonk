@@ -6,7 +6,7 @@ use crate::types::{
     NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::PROOF_BYTES;
-use soroban_sdk::{crypto::bn254::Fr, Bytes, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Bytes, Env};
 
 /// Split a 32-byte big-endian field element into (low136, high) limbs.
 pub fn coord_to_halves_be(coord: &[u8; 32]) -> ([u8; 32], [u8; 32]) {

@@ -5,7 +5,7 @@
 
 use crate::field::{fr_from_bytes, fr_from_u64, fr_neg, fr_one, fr_pow, fr_zero};
 use crate::types::{RelationParameters, Wire, NUMBER_OF_SUBRELATIONS};
-use soroban_sdk::{crypto::bn254::Fr, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Env};
 
 /// NEG_HALF = (p - 1) / 2 in BN254 scalar field.
 /// 0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000

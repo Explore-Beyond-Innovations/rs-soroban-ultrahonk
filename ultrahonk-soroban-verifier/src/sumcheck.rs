@@ -4,7 +4,7 @@ use crate::{
     relations::accumulate_relation_evaluations,
     types::{Transcript, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH},
 };
-use soroban_sdk::{crypto::bn254::Fr, Env};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, Env};
 
 const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
     [

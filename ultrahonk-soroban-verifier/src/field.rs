@@ -1,4 +1,4 @@
-use soroban_sdk::{crypto::bn254::Fr, BytesN, Env, U256};
+use soroban_sdk::{crypto::bn254::Bn254Fr as Fr, BytesN, Env, U256};
 
 #[cfg(not(feature = "std"))]
 use alloc::{borrow::ToOwned, string::String};
